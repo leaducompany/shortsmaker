@@ -1042,6 +1042,27 @@ h1,h2,h3,h4,p,b,small,.qa b,.vbody b,.idea .it,.note span{word-break:keep-all;ov
 .pf-dbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
 @media (max-width:640px){.pf-tbl th:nth-child(4),.pf-tbl tr[data-act] td:nth-child(4){display:none}.pf-tbl tr[data-act] td:nth-child(2){min-width:0!important}.pf-tbl tr[data-act] td:nth-child(3){width:92px!important}.pf-tbl td,.pf-tbl th{padding-left:10px;padding-right:10px}.pf-tbl tr.pf-detail td{padding:0 8px 12px}}
 
+/* 법령 검수 */
+.lawb{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.lawb-ok{background:var(--green-soft);color:var(--green)}
+.lawb-warn{background:var(--amber-soft);color:var(--amber)}
+.lawb-risk{background:var(--red-soft);color:var(--red)}
+.lawn{position:relative;z-index:1;font-size:12.5px;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.lawn-warn{background:var(--amber-soft)}
+.lawn-risk{background:var(--red-soft)}
+.lawn em{font-style:normal;color:var(--muted);margin-left:6px}
+.law-card{margin-bottom:18px}
+.law-sum{font-size:14px}
+.law-list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.law-item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.law-item.done{opacity:.6}
+.law-where{font-size:11.5px;font-weight:600;color:var(--sky-ink)}
+.law-text{font-weight:600;background:var(--red-soft);border-radius:6px;padding:4px 8px;align-self:flex-start}
+.law-fix{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;background:var(--green-soft);border-radius:8px;padding:8px 10px;font-size:13.5px}
+.law-stale{font-size:12.5px;color:var(--amber);margin-bottom:8px}
+.law-checks{margin-top:12px}
+.law-checks ul{margin:4px 0 0 18px;font-size:13.5px}
+
 </style>
 <header class="mhead" id="mhead"></header>
 <div class="app">
@@ -1106,6 +1127,25 @@ const CATS = {
     rules:"건축사법: 인허가 결과 보장 금지, 공사비 확정 약속 금지, 다른 건축사 비방 금지, 근거 없는 수치·'최고' 금지."}
 };
 const ALLCATS = Object.keys(CATS);
+/* 법령 검수: 업종별 기준 법령 (조항은 확인된 것만 적음. 법령·협회 규정은 바뀔 수 있음) */
+const MED_LAW = "의료법 제56조(의료광고의 금지 등) · 제57조(의료광고의 심의), 같은 법 시행령 제23조";
+const LAWS = {
+  doctor:MED_LAW, dentist:MED_LAW, kmd:MED_LAW,
+  pharm:"약사법 제68조(과장광고 등의 금지)와 관련 시행규칙, 식품 등의 표시·광고에 관한 법률 제8조",
+  vet:"수의사법 제32조, 같은 법 시행령 제20조의2(허위·과대광고)",
+  lawyer:"변호사법 제23조(광고), 대한변호사협회 「변호사 광고에 관한 규정」",
+  judicial:"법무사법, 대한법무사협회 광고 관련 규정",
+  labor:"공인노무사법, 한국공인노무사회 윤리·광고 규정",
+  patent:"변리사법, 대한변리사회 광고 관련 규정",
+  cpa:"공인회계사법, 한국공인회계사회 윤리기준",
+  tax:"세무사법, 한국세무사회 광고 관련 규정",
+  customs:"관세사법, 한국관세사회 규정",
+  appraiser:"감정평가 및 감정평가사에 관한 법률, 한국감정평가사협회 윤리규정",
+  realtor:"공인중개사법 제18조의2(중개대상물의 표시·광고)",
+  architect:"건축사법, 대한건축사협회 윤리규정"
+};
+const LAW_COMMON = "표시·광고의 공정화에 관한 법률 제3조";
+const LAW_LABEL = {ok:"검수 통과",warn:"주의",risk:"수정 필요"};
 const catLabel = k => CATS[k]?CATS[k].label:"전문직";
 /* 벤치마킹 라이브러리: 2026.11.08 유튜브 쇼츠 검색 기준 실제 영상 (조회수는 수집일 기준) */
 const BENCH_AT = "2026.11.08";
@@ -1535,6 +1575,7 @@ const downloadsPromise = inClaude ? Promise.resolve(window.claude.use("downloads
 
 const busy = {}, lastErr = {};
 const MSGS = {
+  law:["업종 법령과 광고 규정을 확인하는 중","문장마다 걸리는 표현을 찾는 중","근거 법령을 붙이는 중","바꿀 표현을 쓰는 중"],
   topics:["고객 정보를 읽는 중","이 업종 고객이 검색하는 질문을 모으는 중","주제를 고르고 겹치는 것을 빼는 중","첫 3초 후킹 문장을 다듬는 중"],
   script:["주제를 구간으로 나누는 중","대사를 쓰는 중","자막과 화면 구성을 맞추는 중","행동 유도 문장을 다듬는 중"],
   link:["링크를 확인하는 중","영상 정보를 가져오는 중","자막을 받아 적는 중","장면을 모으는 중","거의 다 됐어요 · 보통 10~40초"],
@@ -1672,6 +1713,31 @@ JSON 객체만 답한다: {"hooks":[],"ctas":[],"rows":[{"t":"","line":"","capti
 [고객 정보]
 ${clientBlock(c)}`;
 }
+const lawHead = c => `너는 한국 전문직 광고 규정 검수 담당자다. ${catLabel(c.info.cat)}${c.info.sub?`(${c.info.sub})`:""}의 숏폼 콘텐츠가 아래 [기준 법령]에 저촉될 소지가 있는지 1차 검수한다.
+[기준 법령] ${LAWS[c.info.cat]||"해당 전문직 법령과 협회 광고 규정"} / 공통: ${LAW_COMMON}(부당한 표시·광고 행위의 금지)
+[이 업종에서 금지되는 표현] ${CATS[c.info.cat]?CATS[c.info.cat].rules:"결과 보장, 비교·비방, 근거 없는 수치 금지."}
+- level은 ok(그대로 써도 됨) · warn(표현을 다듬거나 전문가 확인이 필요함) · risk(이대로는 저촉 소지가 큼) 중 하나.
+- 문제가 없으면 없다고 한다. 지적을 억지로 만들지 않는다. 일반적인 건강·법률·세무 정보를 설명하는 것은 그 자체로 위반이 아니다.
+- law에는 근거가 되는 법령·규정 이름을 쓴다. 조항 번호는 [기준 법령]에 적힌 것만 쓰고, 그 밖에는 법령 이름만 쓴다. 조항을 지어내지 않는다.
+- fix는 뜻을 살리면서 규정 안에서 말하는 자연스러운 한국어 표현으로 쓴다.`;
+const lawTopicPrompt = (c,list) => `${lawHead(c)}
+
+아래 주제들을 법령 기준으로 검수해라. 주제마다 한 줄씩, 정확히 ${list.length}줄. 줄 밖에는 아무 글자도 쓰지 않는다(코드펜스·번호·설명 금지).
+각 줄: {"i":주제 번호,"level":"ok|warn|risk","law":"근거 법령(ok면 빈 문자열)","why":"판단 이유 한 문장","fix":"고친 제목(ok면 빈 문자열, 30자 이내)"}
+
+[주제 목록]
+${list.map((t,i)=>`${i+1}. ${t.title} / 첫 문장: ${t.hook||""}`).join("\n")}`;
+const lawScriptPrompt = (c,t,s) => `${lawHead(c)}
+
+아래 대본을 법령 기준으로 검수해라. 대사, 화면 자막, 후킹·마무리 후보, 게시글, 해시태그를 모두 본다.
+- issues의 text에는 문제가 되는 표현을 대본에 적힌 글자 그대로 옮긴다(바꿔 쓰지 않는다). 문제가 없으면 issues는 빈 배열.
+- checks에는 촬영 전에 ${CATS[c.info.cat]?CATS[c.info.cat].who:"전문가"}께 직접 확인받아야 할 사실 관계나 심의 필요 여부를 0~3개 쓴다.
+JSON 객체만 답한다: {"level":"ok|warn|risk","summary":"검수 결과 한 문장","issues":[{"where":"대사|자막|후킹|마무리|게시글|해시태그","text":"문제 표현","law":"근거 법령","why":"이유 한 문장","fix":"바꿀 표현"}],"checks":[]}
+
+[대본]
+${scriptText(c,t,s)}
+[후킹 후보] ${arr(s.hooks).join(" / ")}
+[마무리 후보] ${arr(s.ctas).join(" / ")}`;
 function pitchPrompt(c,kind){
   const topics = c.topics.slice(0,6).map(t=>"- "+t.title).join("\n");
   const common = `${baseRules(c.info.cat)}
@@ -2079,21 +2145,52 @@ function stepInfo(c){
     ${confirmDel?`<div class="confirm"><span>${h(i.name||"이 고객")}의 정보, 주제, 대본이 모두 지워집니다.</span><div class="row"><button class="btn ghost sm" data-act="delno">취소</button><button class="btn sm" style="background:var(--red)" data-act="delyes">삭제</button></div></div>`:""}
   </div>`;
 }
+const lawLv = v => ["ok","warn","risk"].includes(v)?v:"warn";
+const lawSig = (c,t,s) => { const x=scriptText(c,t,s)+arr(s.hooks).join("|")+arr(s.ctas).join("|"); let n=0; for(let i=0;i<x.length;i++) n=(n*31+x.charCodeAt(i))|0; return String(n); };
+async function runLawTopics(c, all){
+  const list = c.topics.filter(t=>all||!t.law); if(!list.length) return 0;
+  const key="lawt:"+c.id; let n=0;
+  for(let k=0;k<list.length;k+=20){
+    const part=list.slice(k,k+20);
+    n += await askLines(key,"law",lawTopicPrompt(c,part),o=>{ const t=part[(+o.i||0)-1]; if(!t) return; t.law={level:lawLv(o.level),law:str(o.law),why:str(o.why),fix:str(o.fix),at:now()}; save(); if(S.view==="client"&&C().id===c.id&&c.step==="topics") render(); });
+    if(lastErr[key]) break;
+  }
+  save(); render(); return n;
+}
+async function runLawScript(c,t){
+  const s=curVer(c,t.id); if(!s) return;
+  const key="law:"+c.id+":"+t.id, sig=lawSig(c,t,s);
+  const out=await askJSON(key,"law",lawScriptPrompt(c,t,s));
+  if(out && typeof out==="object" && out.level) s.law={level:lawLv(out.level),summary:str(out.summary),issues:arr(out.issues).filter(x=>x&&x.text).map(x=>({where:str(x.where),text:str(x.text),law:str(x.law),why:str(x.why),fix:str(x.fix)})),checks:arr(out.checks).map(str),sig,at:now()};
+  else if(out) lastErr[key]="검수 결과 형식이 달라 받지 못했어요. '다시 검수'를 눌러 주세요.";
+  save(); render();
+}
+function lawPanel(c,t,s){
+  const key="law:"+c.id+":"+t.id, L=s.law, who=CATS[c.info.cat]?CATS[c.info.cat].who:"전문가";
+  let body;
+  if(busy[key]||lastErr[key]) body=statusHTML(key,"law");
+  else if(!L) body=`<p class="muted small">아직 검수하지 않은 대본이에요. '법령 검수하기'를 누르면 걸리는 표현과 바꿀 표현을 찾아 드려요.</p>`;
+  else body=`${L.sig&&L.sig!==lawSig(c,t,s)?`<p class="law-stale">검수한 뒤에 대본이 바뀌었어요. '다시 검수'를 눌러 주세요.</p>`:""}<p class="law-sum">${h(L.summary)}</p>
+    ${L.issues.length?`<div class="law-list">${L.issues.map((x,i)=>`<div class="law-item ${x.done?"done":""}"><div class="row between" style="gap:10px"><span class="law-where">${h(x.where||"대본")}</span><span class="muted small">${h(x.law)}</span></div><p class="law-text">${h(x.text)}</p><p class="small">${h(x.why)}</p>${x.fix?`<div class="law-fix"><span><b>바꿀 표현</b> · ${h(x.fix)}</span>${x.done?`<span class="small muted">반영함</span>`:`<button class="btn xs ghost" data-act="lawfix" data-i="${i}">이 표현으로 바꾸기</button>`}</div>`:""}</div>`).join("")}</div>`:""}
+    ${L.checks.length?`<div class="law-checks"><span class="label">${h(who)}께 확인받을 것</span><ul>${L.checks.map(x=>`<li>${h(x)}</li>`).join("")}</ul></div>`:""}`;
+  return `<div class="card law-card"><div class="row between" style="gap:12px;align-items:flex-start"><div style="min-width:0"><div class="row" style="gap:8px"><b>법령 검수</b>${L&&!busy[key]?`<span class="lawb lawb-${L.level}">${LAW_LABEL[L.level]}</span>`:""}</div><p class="muted small" style="margin-top:4px">기준: ${h(LAWS[c.info.cat]||"해당 전문직 법령")} · ${LAW_COMMON}</p></div><button class="btn ghost sm" data-act="lawscript" ${busy[key]?"disabled":""}>${L?"다시 검수":"법령 검수하기"}</button></div><div style="margin-top:12px">${body}</div><p class="hint">AI가 하는 1차 검수예요. 법률 자문이 아니며, 올리기 전에 ${h(who)} 본인의 확인과 업종별 심의 기준을 꼭 거치세요.</p></div>`;
+}
 function stepTopics(c){
   const key="topics:"+c.id, isBusy=!!busy[key];
   if(!c.topics.length && !isBusy) return `${statusHTML(key,"topics")}<div class="empty">${STRIPES}<b>아직 기획한 주제가 없어요</b><span>고객 정보를 채우고 주제 기획을 시작하세요. 20개가 한 번에 만들어집니다.</span><div class="row" style="margin-top:10px"><button class="btn ghost" data-act="step" data-v="info">고객 정보 입력</button><button class="btn" data-act="gentopics">${IC.spark}주제 20개 기획하기</button></div></div>`;
   const types = ["전체",...TOPIC_TYPES.filter(t=>c.topics.some(x=>x.type===t))];
   const q = (c.q||"").trim();
   const list = c.topics.filter(t=>(c.filter==="전체"||t.type===c.filter)&&(!q||(t.title+t.hook).includes(q)));
-  return `<div class="toolbar"><div class="row"><input type="search" class="search" id="t-q" data-tq placeholder="주제 검색" value="${h(c.q||"")}"><span class="muted small">총 ${c.topics.length}개 · 대본 ${Object.keys(c.scripts).length}개</span></div>
-    <button class="btn" data-act="gentopics" ${isBusy?"disabled":""}>${IC.spark}${c.topics.length?"주제 20개 더 뽑기":"주제 20개 기획하기"}</button></div>
-    ${statusHTML(key,"topics")}
+  return `<div class="toolbar"><div class="row"><input type="search" class="search" id="t-q" data-tq placeholder="주제 검색" value="${h(c.q||"")}"><span class="muted small">총 ${c.topics.length}개 · 대본 ${Object.keys(c.scripts).length}개${c.topics.some(t=>t.law&&t.law.level!=="ok")?` · 법령 검수에서 표시된 주제 ${c.topics.filter(t=>t.law&&t.law.level!=="ok").length}개`:""}</span></div>
+    <div class="row"><button class="btn ghost" data-act="lawtopics" ${isBusy||busy["lawt:"+c.id]?"disabled":""}>${c.topics.every(t=>t.law)?"법령 다시 검수":"법령 검수"}</button><button class="btn" data-act="gentopics" ${isBusy?"disabled":""}>${IC.spark}${c.topics.length?"주제 20개 더 뽑기":"주제 20개 기획하기"}</button></div></div>
+    ${statusHTML(key,"topics")}${statusHTML("lawt:"+c.id,"law")}
     <div class="filters" style="margin-top:${isBusy||lastErr[key]?"14px":"0"}">${types.map(t=>`<button class="chip" data-act="filter" data-t="${h(t)}" aria-pressed="${c.filter===t}">${h(t)}${t!=="전체"?`<span class="n">${c.topics.filter(x=>x.type===t).length}</span>`:""}</button>`).join("")}</div>
     <div class="topics">${list.map(t=>`<article class="topic ${fresh.has(t.id)?"fresh":""}">
-      <div class="ty"><span class="t">${h(t.type)}</span><span class="st st-${t.status||0}"><i></i>${STATUS[t.status||0]}</span></div>
+      <div class="ty"><span class="row" style="gap:6px"><span class="t">${h(t.type)}</span>${t.law?`<span class="lawb lawb-${t.law.level}">${LAW_LABEL[t.law.level]}</span>`:""}</span><span class="st st-${t.status||0}"><i></i>${STATUS[t.status||0]}</span></div>
       <h3><button data-act="opentopic" data-id="${t.id}">${h(t.title)}</button></h3>
       <p class="hk"><span class="hl">${h(t.hook)}</span></p>
       <p class="why">${h(t.why)}</p>
+      ${t.law&&t.law.level!=="ok"?`<div class="lawn lawn-${t.law.level}"><span>${h(t.law.why)}${t.law.law?`<em>${h(t.law.law)}</em>`:""}</span>${t.law.fix?`<button class="btn xs ghost" data-act="lawtfix" data-id="${t.id}">'${h(t.law.fix)}'(으)로 바꾸기</button>`:""}</div>`:""}
       <div class="foot"><span class="small muted">${c.scripts[t.id]?`대본 ${c.scripts[t.id].vers.length}개 버전`:"대본 없음"}</span><div class="row" style="gap:2px"><button class="icon-btn" data-act="deltopic" data-id="${t.id}" aria-label="주제 삭제" title="삭제">${IC.trash}</button><button class="btn xs ghost" data-act="opentopic" data-id="${t.id}">대본 쓰기 ${IC.right.replace('<svg','<svg width="12" height="12"')}</button></div></div>
     </article>`).join("")}${isBusy?'<div class="skel"></div><div class="skel"></div>':""}</div>
     ${!list.length&&!isBusy?`<div class="empty"><b>조건에 맞는 주제가 없어요</b>검색어나 유형을 바꿔 보세요.</div>`:""}`;
@@ -2143,7 +2240,7 @@ function stepScript(c){
       </tbody></table></div>${arr(s.rows).some(x=>/확인 필요/.test(x.line))?`<p class="hint">${IC.info.replace('<svg','<svg width="13" height="13" style="vertical-align:-2px"')} [확인 필요] 칸은 고객만 아는 내용이에요. 촬영 가이드에 함께 안내됩니다.</p>`:""}</div>
       <div><span class="label">게시글 · 해시태그</span><p>${h(s.caption)}</p><p class="muted small" style="margin-top:4px">${h(arr(s.hashtags).join(" "))}</p></div>
       <div class="row">${copyBtn("script",scriptText(c,t,s),"대본 전체 복사","btn sm")}${copyBtn("cap",(s.caption||"")+"\n\n"+arr(s.hashtags).join(" "),"게시글 복사")}</div></div>`;
-  return ctrl+`<div class="script-grid">
+  return ctrl+lawPanel(c,t,s)+`<div class="script-grid">
     <div class="card"><div class="row between" style="margin-bottom:14px"><div class="tabs" role="tablist" style="margin:0">${[["script","대본"],["guide","고객 촬영 가이드"],["brief","편집자 브리핑"]].map(([k,l])=>`<button role="tab" data-act="stab" data-k="${k}" aria-selected="${tab===k}">${l}</button>`).join("")}</div>
       ${sc.vers.length>1?`<div class="ver"><span class="muted small" style="margin-right:4px">버전</span>${sc.vers.map((v,i)=>`<button data-act="ver" data-i="${i}" aria-pressed="${sc.cur===i}" title="${h(v.style)} · ${v.len}초">${i+1}</button>`).join("")}</div>`:""}</div>${tb}</div>
     <div class="phone-wrap"><div class="phone" id="phone"><div class="scene"><div class="person"></div></div><div class="tcp" id="ph-tc">${h(r.t||"")}</div><div class="shotdesc" id="ph-shot">${h(r.shot||"")}</div>
@@ -3094,11 +3191,18 @@ document.addEventListener("click", async e => {
     case "restore-yes": if(pendingRestore){ S = fromSaved(pendingRestore); pendingRestore=null; S.view="home"; toast("백업을 불러왔어요."); } break;
     case "restore-no": pendingRestore=null; break;
 
+    case "lawtopics": await runLawTopics(c, c.topics.length>0 && c.topics.every(t=>t.law)); return;
+    case "lawscript": { const t=c.topics.find(x=>x.id===c.activeTopic); if(t) await runLawScript(c,t); return; }
+    case "lawtfix": { const t=c.topics.find(x=>x.id===b.dataset.id); if(t&&t.law&&t.law.fix){ const old=t.title, oldLaw=t.law; t.title=t.law.fix; t.law={level:"ok",law:"",why:"검수 제안대로 제목을 바꿨어요.",fix:"",at:now()}; toast("제목을 바꿨어요.",{label:"되돌리기",fn:()=>{ t.title=old; t.law=oldLaw; save(); render(); }}); } break; }
+    case "lawfix": { const s=curVer(c,c.activeTopic), x=s&&s.law&&s.law.issues[+b.dataset.i]; if(!x||!x.fix) break; let n=0;
+      const sw=v=>{ if(typeof v==="string"&&v.includes(x.text)){ n++; return v.split(x.text).join(x.fix); } return v; };
+      s.rows.forEach(r=>{ r.line=sw(r.line); r.caption=sw(r.caption); }); s.hooks=arr(s.hooks).map(sw); s.ctas=arr(s.ctas).map(sw); s.caption=sw(s.caption); s.hashtags=arr(s.hashtags).map(sw);
+      if(n){ x.done=true; s.law.sig=lawSig(c,c.topics.find(t=>t.id===c.activeTopic),s); toast("표현을 바꿨어요."); } else toast("대본에서 같은 표현을 찾지 못했어요. 칸을 눌러 직접 고쳐 주세요."); break; }
     case "gentopics": {
       if(!c.info.cat || !c.info.name.trim() || !c.info.service.trim()){ lastErr["topics:"+c.id]="업종, 상호명, 주력 서비스를 먼저 입력해 주세요."; c.step="info"; render(); return; }
       const key="topics:"+c.id; c.step="topics"; c.filter="전체"; c.q=""; if(c.demo) c.demo=false; render();
       const n = await askLines(key,"topics",topicPrompt(c,20),o=>{ if(!o.title) return; const t={id:uid(),type:TOPIC_TYPES.includes(o.type)?o.type:"자주 묻는 질문",title:str(o.title),hook:str(o.hook),why:str(o.why),status:0}; c.topics.push(t); fresh.add(t.id); save(); if(S.view==="client"&&C().id===c.id) render(); });
-      if(n) toast(`주제 ${n}개를 추가했어요.`); save(); render(); return;
+      if(n) toast(`주제 ${n}개를 추가했어요.`); save(); render(); if(n) await runLawTopics(c); return;
     }
     case "genscript": {
       const t=c.topics.find(x=>x.id===c.activeTopic); if(!t) return;
@@ -3109,7 +3213,7 @@ document.addEventListener("click", async e => {
         const sc = c.scripts[t.id] || (c.scripts[t.id]={cur:0,vers:[]}); sc.vers.push(v); if(sc.vers.length>5) sc.vers.shift(); sc.cur=sc.vers.length-1;
         if(!t.status) t.status=1; toast(sc.vers.length>1?`버전 ${sc.vers.length}을 만들었어요. 이전 버전도 남아 있어요.`:"대본을 만들었어요.");
       } else if(out) lastErr[key]="결과 형식이 달라 받지 못했어요. 다시 눌러 주세요.";
-      save(); render(); return;
+      save(); render(); if(out && Array.isArray(out.rows) && out.rows.length) await runLawScript(c,t); return;
     }
     case "genpitch": {
       const tab=c.pitchTab; if(!c.info.cat){ lastErr["pitch:"+c.id+":"+tab]="고객 정보에서 업종을 먼저 골라 주세요."; render(); return; }
